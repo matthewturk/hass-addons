@@ -31,6 +31,8 @@ world_name=$(bashio::config 'world_name')
 game_id=$(bashio::config 'game_id')
 disallow_empty_password=$(bashio::config 'disallow_empty_password')
 
+
+
 # Validate world_name to prevent path traversal attacks
 if [[ ! "${world_name}" =~ ^[a-zA-Z0-9_-]+$ ]]; then
     bashio::log.fatal "Invalid world_name '${world_name}': only letters, digits, hyphens and underscores are allowed."
@@ -91,6 +93,29 @@ if bashio::config.has_value 'motd'; then
     motd="${motd//$'\n'/}"
     motd="${motd//$'\r'/}"
     printf 'motd = %s\n' "${motd}" >> /data/luanti.conf
+fi
+
+if bashio::config.has_value 'admin_name'; then
+    declare admin_name
+    admin_name=$(bashio::config 'admin_name')
+    admin_name="${admin_name//$'\n'/}"
+    admin_name="${admin_name//$'\r'/}"
+    printf 'name = %s\n' "${admin_name}" >> /data/luanti.conf
+fi
+
+if bashio::config.has_value 'extra_config'; then
+    bashio::log.info "Adding extra configuration..."
+    for setting in $(bashio::config 'extra_config|keys'); do
+        name=$(bashio::config "extra_config[${setting}].name")
+        value=$(bashio::config "extra_config[${setting}].value")
+        
+        name="${name//$'\n'/}"
+        name="${name//$'\r'/}"
+        value="${value//$'\n'/}"
+        value="${value//$'\r'/}"
+        
+        printf '%s = %s\n' "${name}" "${value}" >> /data/luanti.conf
+    done
 fi
 
 bashio::log.info "Luanti configuration written to /data/luanti.conf"

@@ -1,6 +1,6 @@
 # https://developers.home-assistant.io/docs/add-ons/configuration#add-on-config
 name: Luanti Server
-version: "1.2.3"
+version: "1.2.7"
 slug: luanti
 description: Host a Luanti (formerly Minetest) game server
 url: "https://github.com/matthewturk/hass-luanti/tree/main/luanti"
@@ -29,7 +29,9 @@ options:
   time_speed: 72
   motd: "Welcome to Minetest on Home Assistant!"
   disallow_empty_password: false
+  admin_name: ""
   reset_world: false
+  extra_config: []
 schema:
   server_name: str
   server_description: str
@@ -44,5 +46,8 @@ schema:
   time_speed: int(0,4096)
   motd: str?
   disallow_empty_password: bool
+  admin_name: str?
   reset_world: bool
-    #image: "ghcr.io/matthewturk/{arch}-addon-luanti"
+  extra_config:
+    - name: str
+      value: str

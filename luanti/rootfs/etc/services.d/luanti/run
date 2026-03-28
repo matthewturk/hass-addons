@@ -58,14 +58,14 @@ fi
 
 # Wait for local PostgreSQL
 bashio::log.info "Waiting for internal PostgreSQL server to be ready..."
-while ! pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do
+while ! pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 || ! psql -h 127.0.0.1 -U postgres -c "SELECT 1" >/dev/null 2>&1; do
     sleep 1
 done
 
 # Ensure database exists
 if ! psql -h 127.0.0.1 -U postgres -lqt | cut -d \| -f 1 | grep -qw luanti; then
     bashio::log.info "Creating PostgreSQL database 'luanti'..."
-    createdb -h 127.0.0.1 -U postgres luanti
+    createdb -h 127.0.0.1 -U postgres luanti 2>/dev/null || true
 fi
 
 WORLD_MT="/data/worlds/${world_name}/world.mt"
@@ -87,40 +87,60 @@ pgsql_player_connection = ${PG_CONN}
 pgsql_mod_storage_connection = ${PG_CONN}
 INNER_EOF
 else
-    # Check if we need to migrate from SQLite
-    if grep -q "backend = sqlite3" "${WORLD_MT}" || grep -q "backend = sqlite" "${WORLD_MT}"; then
-        bashio::log.info "SQLite database found. Migrating to PostgreSQL..."
-        
-        # Add connection strings if they don't exist
-        for conn in pgsql_connection pgsql_auth_connection pgsql_player_connection pgsql_mod_storage_connection; do
-            if ! grep -q "^${conn} =" "${WORLD_MT}"; then
-                echo "${conn} = ${PG_CONN}" >> "${WORLD_MT}"
-            fi
-        done
-
-        # Migrate each component if needed
-        for type in map auth players mod_storage; do
-            if grep -q "^${type}_backend = sqlite3" "${WORLD_MT}" || grep -q "^${type}_backend = sqlite" "${WORLD_MT}" || grep -q "^backend = sqlite" "${WORLD_MT}"; then
-                bashio::log.info "Migrating ${type}..."
-                if [ "${type}" = "map" ]; then flag="--migrate"; else flag="--migrate-${type}"; fi
-                
-                # Run the migration
-                "${luanti_bin}" "${server_args[@]}" --world "/data/worlds/${world_name}" "${flag}" postgresql || bashio::log.warning "Migration warning for ${type}."
-                
-                # Rewrite setting to postgresql
-                sed -i "s/^${type}_backend = sqlite.*/${type}_backend = postgresql/g" "${WORLD_MT}"
-            fi
-        done
-        sed -i "s/^backend = sqlite.*/backend = postgresql/g" "${WORLD_MT}"
-        bashio::log.info "Migration to PostgreSQL completed!"
-    fi
+    bashio::log.info "Checking database configuration..."
     
-    # Ensure connections are present for existing postgresql entries
+    # Add connection strings if they don't exist
     for conn in pgsql_connection pgsql_auth_connection pgsql_player_connection pgsql_mod_storage_connection; do
         if ! grep -q "^${conn} =" "${WORLD_MT}"; then
             echo "${conn} = ${PG_CONN}" >> "${WORLD_MT}"
         fi
     done
+
+    # Force migration or update to PostgreSQL settings
+    for type in map auth player mod_storage; do
+        needs_migration=false
+        if grep -q "^${type}_backend = sqlite" "${WORLD_MT}"; then
+            needs_migration=true
+        elif [ "${type}" = "map" ] && grep -q "^backend = sqlite" "${WORLD_MT}"; then
+            needs_migration=true
+        elif ! grep -q "^${type}_backend =" "${WORLD_MT}"; then
+            # If backend is omitted, Minetest uses SQLite by default. Run migrations if the files exist.
+            if [ "${type}" = "map" ] && [ -f "/data/worlds/${world_name}/map.sqlite" ]; then needs_migration=true; fi
+            if [ "${type}" = "auth" ] && [ -f "/data/worlds/${world_name}/auth.sqlite" ]; then needs_migration=true; fi
+            if [ "${type}" = "player" ] && [ -f "/data/worlds/${world_name}/players.sqlite" ]; then needs_migration=true; fi
+            if [ "${type}" = "mod_storage" ] && [ -f "/data/worlds/${world_name}/mod_storage.sqlite" ]; then needs_migration=true; fi
+        fi
+
+        if [ "$needs_migration" = true ]; then
+            bashio::log.info "Migrating ${type} to PostgreSQL..."
+            if [ "${type}" = "map" ]; then 
+                flag="--migrate"
+            elif [ "${type}" = "mod_storage" ]; then
+                flag="--migrate-mod-storage"
+            elif [ "${type}" = "player" ]; then
+                flag="--migrate-players"
+            else 
+                flag="--migrate-${type}"
+            fi
+            
+            "${luanti_bin}" "${server_args[@]}" --world "/data/worlds/${world_name}" "${flag}" postgresql || bashio::log.warning "Migration warning for ${type}."
+        fi
+        
+        # Ensure setting is fully verified as postgresql
+        if grep -q "^${type}_backend =" "${WORLD_MT}"; then
+            sed -i "s/^${type}_backend =.*/${type}_backend = postgresql/g" "${WORLD_MT}"
+        else
+            echo "${type}_backend = postgresql" >> "${WORLD_MT}"
+        fi
+    done
+
+    if grep -q "^backend =" "${WORLD_MT}"; then
+        sed -i "s/^backend =.*/backend = postgresql/g" "${WORLD_MT}"
+    else
+        echo "backend = postgresql" >> "${WORLD_MT}"
+    fi
+
+    bashio::log.info "Database checks and migrations completed!"
 fi
 
 bashio::log.info "Starting Luanti server with ${luanti_bin}..."

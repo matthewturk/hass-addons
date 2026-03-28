@@ -32,9 +32,18 @@ configuration:
   world_name:
     name: World Name
     description: The name of the world to load or create (stored in /data/worlds/).
-  gameid:
+  game_id:
     name: Game ID
     description: The game to run (default minetest). Must match a game installed in /usr/share/luanti/games/ or /share/luanti/games/.
   disallow_empty_password:
     name: Require Password
     description: Prevent players from connecting with an empty password.
+  admin_name:
+    name: Admin Name
+    description: The name of the player who gets administrator privileges in the game. Note that this name will act as the "server owner" giving you access to all commands in-game.
+  extra_config:
+    name: Extra Configuration
+    description: Additional configuration options to append directly to luanti.conf.
+  reset_world:
+    name: Reset World
+    description: "DANGER: Set to true, restart the add-on, and the current world will be DELETED and regenerated. MUST turn back to false after."
