@@ -74,9 +74,8 @@ mkdir -p /share/luanti/games
 } > /data/luanti.conf
 
 bashio::log.info "Using PostgreSQL integration"
-{
     # Use synchronous = 0 (OFF) to prevent "database is locked" errors on docker volumes
-} >> /data/luanti.conf
+    # This block was previously setting sqlite options, now handled by postgres integration
 
 # Append optional settings only when they have a non-empty value.
 # Strip newlines/carriage-returns to prevent config-file injection.

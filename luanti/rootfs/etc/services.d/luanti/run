@@ -53,7 +53,7 @@ export HOME=/data/luanti_home
 mkdir -p "${HOME}"
 
 if [ -d "/data/worlds/${world_name}" ]; then
-    chown -R root:root "/data/worlds/${world_name}"
+    chown -R root:root "/data/worlds/${world_name}" 2>/dev/null || true
 fi
 
 # Wait for local PostgreSQL

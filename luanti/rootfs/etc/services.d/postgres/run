@@ -1,22 +1,42 @@
 #!/usr/bin/with-contenv bashio
 # shellcheck shell=bash
 
-PGDATA="/data/postgres"
+# We check if an older installation already successfully initialized a database.
+# If so, we stick to it. Otherwise, we use a subfolder /db so we can bypass
+# chown issues on systems using CIFS/SMB for their data disk.
 
-if [ ! -d "${PGDATA}" ] || [ ! -s "${PGDATA}/PG_VERSION" ]; then
-    bashio::log.info "Initializing PostgreSQL database..."
-    mkdir -p "${PGDATA}"
-    # Change owner so postgres initdb can work
-    chown -R postgres:postgres "${PGDATA}"
-    su -s /bin/sh postgres -c "initdb -D ${PGDATA} -U postgres --auth=trust"
-    
-    # Ensure local connections without password (trust) to simplify add-on deployment
-    echo "host all all 127.0.0.1/32 trust" >> "${PGDATA}/pg_hba.conf"
+if [ -s "/data/postgres/PG_VERSION" ]; then
+    PGDATA="/data/postgres"
+    # Attempt to set permissions, but ignore if it fails (e.g. CIFS mount)
+    chown -R postgres:postgres "${PGDATA}" 2>/dev/null || true
+else
+    PGROOT="/data/postgres"
+    PGDATA="/data/postgres/db"
+
+    if [ ! -d "${PGDATA}" ] || [ ! -s "${PGDATA}/PG_VERSION" ]; then
+        bashio::log.info "Initializing PostgreSQL database..."
+        
+        # Create parent directory as root
+        mkdir -p "${PGROOT}"
+        # Make parent directory world-writable so postgres user can create a DB folder inside
+        # This completely circumvents the need for CAP_CHOWN.
+        chmod 777 "${PGROOT}" 2>/dev/null || true
+        
+        # Create actual DB data directory natively as the postgres user
+        su -s /bin/sh postgres -c "mkdir -p ${PGDATA}"
+        
+        # Initialize the database cluster
+        su -s /bin/sh postgres -c "initdb -D ${PGDATA} -U postgres --auth=trust"
+        
+        # Ensure local connections without password (trust) to simplify add-on deployment
+        echo "host all all 127.0.0.1/32 trust" >> "${PGDATA}/pg_hba.conf"
+    fi
+    # Just in case, ensure postgres root hasn't lost write capabilities
+    chmod 777 "${PGROOT}" 2>/dev/null || true
 fi
 
-# Ensure permissions
-chown -R postgres:postgres "${PGDATA}"
-# Make sure run directory for sockets exists
+# Make sure run directory for sockets exists.
+# /run is a tmpfs internal to the container, so chown always works here.
 mkdir -p /run/postgresql
 chown -R postgres:postgres /run/postgresql
 
