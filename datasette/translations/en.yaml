@@ -1,0 +1,55 @@
+configuration:
+  port:
+    name: Port
+    description: >-
+      The port the Datasette server listens on inside the container.
+      Other Home Assistant add-ons can reach the server at
+      http://<HA-host>:<port>/.
+  database_dir:
+    name: Database directory
+    description: >-
+      Path to a directory containing SQLite database files (.db, .sqlite,
+      or .sqlite3). All databases in this directory will be served by
+      Datasette. New or changed files are detected automatically.
+  metadata_file:
+    name: Metadata file
+    description: >-
+      Path to a metadata.json or metadata.yaml file (under /share or /media)
+      describing your databases. Provides titles, descriptions, licenses,
+      and canned queries. Changes to this file are detected automatically.
+      Leave empty for no metadata.
+  plugins:
+    name: Plugins
+    description: >-
+      Space-separated list of Datasette plugins to install from PyPI.
+      For example: "datasette-vega datasette-cluster-map".
+      Leave empty for no plugins.
+  plugin_config:
+    name: Plugin configuration
+    description: >-
+      YAML configuration block for installed plugins, indented under a
+      "plugins:" key. Example:
+        datasette-cluster-map:
+          latitude_column: lat
+          longitude_column: lng
+  default_page_size:
+    name: Default page size
+    description: >-
+      Number of rows to display per page by default. Users can override
+      this per query.
+  allow_download:
+    name: Allow download
+    description: >-
+      When enabled, users can download the raw database files from the
+      Datasette interface.
+  immutable:
+    name: Immutable mode
+    description: >-
+      When enabled, databases are served in immutable (read-only) mode,
+      which provides significantly better performance. Enable this unless
+      you need Datasette to write to the databases.
+  extra_args:
+    name: Extra arguments
+    description: >-
+      Additional command-line arguments to pass to Datasette.
+      For example: "--crossdb --cors".
