@@ -13,6 +13,13 @@ RUN apk add --no-cache \
     jq \
     && ln -sf /bin/bash /usr/bin/bash
 
+# Silence a benign Python 3.14 SyntaxWarning emitted at import time by the
+# mariadb connector's docstring (an invalid `\*` escape sequence). Cosmetic
+# only, from the pinned upstream package; fix the source instead of muting
+# warnings globally.
+RUN find /src/.venv -type f -path '*/mariadb/connectionpool.py' \
+    -exec sed -i 's/\\\*/\\\\*/g' {} +
+
 # Preserve the original RomM init script (bash) before s6-overlay overwrites it
 RUN mv /init /usr/bin/romm-init && chmod +x /usr/bin/romm-init
 

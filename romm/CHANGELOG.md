@@ -1,5 +1,10 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 1.10.1
+
+- Silence a benign `SyntaxWarning` printed at every startup by the pinned `mariadb`
+  connector under Python 3.14 (invalid `\*` escape in an upstream docstring)
+
 ## 1.10.0
 
 - Added configuration options for the new RomM 5.2–5.4 features:
