@@ -3,7 +3,7 @@
 # Start the RomM service
 # s6-overlay docs: https://github.com/just-containers/s6-overlay
 #
-# RomM 5.0.0 manages valkey, gunicorn, nginx, RQ scheduler/worker, and
+# RomM 5.x manages valkey, gunicorn, nginx, RQ scheduler/worker, and
 # the filesystem watcher internally via its /init script. This script only
 # handles Home Assistant add-on integration: reading config, setting
 # environment variables, and setting up paths/symlinks.
@@ -99,15 +99,105 @@ export HASHEOUS_API_ENABLED="${hasheous_api_enabled:-true}"
 launchbox_api_enabled=$(bashio::config 'launchbox_api_enabled')
 export LAUNCHBOX_API_ENABLED="${launchbox_api_enabled:-false}"
 
+# Additional metadata providers (added in RomM 5.3+)
+igdb_client_id=$(bashio::config 'igdb_client_id')
+if [ -n "$igdb_client_id" ]; then export IGDB_CLIENT_ID="${igdb_client_id}"; fi
+
+igdb_client_secret=$(bashio::config 'igdb_client_secret')
+if [ -n "$igdb_client_secret" ]; then export IGDB_CLIENT_SECRET="${igdb_client_secret}"; fi
+
+mobygames_api_key=$(bashio::config 'mobygames_api_key')
+if [ -n "$mobygames_api_key" ]; then export MOBYGAMES_API_KEY="${mobygames_api_key}"; fi
+
+upc_lookup_api_key=$(bashio::config 'upc_lookup_api_key')
+if [ -n "$upc_lookup_api_key" ]; then export UPC_LOOKUP_API_KEY="${upc_lookup_api_key}"; fi
+
+export HLTB_API_ENABLED="$(bashio::config 'hltb_api_enabled')"
+export STEAM_API_ENABLED="$(bashio::config 'steam_api_enabled')"
+export DEMOZOO_API_ENABLED="$(bashio::config 'demozoo_api_enabled')"
+export POUET_API_ENABLED="$(bashio::config 'pouet_api_enabled')"
+export CSDB_API_ENABLED="$(bashio::config 'csdb_api_enabled')"
+export PLAYMATCH_API_ENABLED="$(bashio::config 'playmatch_api_enabled')"
+export TGDB_API_ENABLED="$(bashio::config 'tgdb_api_enabled')"
+export FLASHPOINT_API_ENABLED="$(bashio::config 'flashpoint_api_enabled')"
+
+hasheous_api_url=$(bashio::config 'hasheous_api_url')
+if [ -n "$hasheous_api_url" ]; then export HASHEOUS_API_URL="${hasheous_api_url}"; fi
+
+playmatch_api_url=$(bashio::config 'playmatch_api_url')
+if [ -n "$playmatch_api_url" ]; then export PLAYMATCH_API_URL="${playmatch_api_url}"; fi
+
+# Email / notifications (off until SMTP_HOST and SMTP_FROM are set)
+smtp_host=$(bashio::config 'smtp_host')
+smtp_username=$(bashio::config 'smtp_username')
+smtp_password=$(bashio::config 'smtp_password')
+smtp_from=$(bashio::config 'smtp_from')
+export SMTP_PORT="$(bashio::config 'smtp_port')"
+export SMTP_SECURITY="$(bashio::config 'smtp_security')"
+if [ -n "$smtp_host" ]; then
+    export SMTP_HOST="${smtp_host}"
+    if [ -n "$smtp_username" ]; then export SMTP_USERNAME="${smtp_username}"; fi
+    if [ -n "$smtp_password" ]; then export SMTP_PASSWORD="${smtp_password}"; fi
+    if [ -n "$smtp_from" ]; then export SMTP_FROM="${smtp_from}"; fi
+    bashio::log.info "SMTP configured (from: ${smtp_from:-unset})"
+fi
+
+# Performance tuning
+export SCAN_WORKERS="$(bashio::config 'scan_workers')"
+export WEB_SERVER_CONCURRENCY="$(bashio::config 'web_server_concurrency')"
+export DB_POOL_RECYCLE_SECONDS="$(bashio::config 'db_pool_recycle_seconds')"
+export SEVEN_ZIP_TIMEOUT="$(bashio::config 'seven_zip_timeout')"
+export MAX_SAVES_PER_SLOT="$(bashio::config 'max_saves_per_slot')"
+
+# Library conversion
+export ROM_CONVERTO_ENABLED="$(bashio::config 'rom_converto_enabled')"
+export ROM_CONVERTO_TIMEOUT="$(bashio::config 'rom_converto_timeout')"
+export ROM_CONVERTO_MAX_CONCURRENCY="$(bashio::config 'rom_converto_max_concurrency')"
+
+# Audit log
+export AUDIT_LOG_RETENTION_DAYS="$(bashio::config 'audit_log_retention_days')"
+
+# Browser player toggles
+export DISABLE_JSDOS="$(bashio::config 'disable_jsdos')"
+export DISABLE_PICO8="$(bashio::config 'disable_pico8')"
+export DISABLE_EASYRPG="$(bashio::config 'disable_easyrpg')"
+
+# Device install / push-to-device
+export DEVICE_INSTALL_ENABLED="$(bashio::config 'device_install_enabled')"
+export DEVICE_INSTALL_REQUEST_TTL_DAYS="$(bashio::config 'device_install_request_ttl_days')"
+export DEVICE_INSTALL_EXCLUDED_PLATFORM_SLUGS="$(bashio::config 'device_install_excluded_platform_slugs')"
+
+sync_retroarch_psp_serial_map=$(bashio::config 'sync_retroarch_psp_serial_map')
+if [ -n "$sync_retroarch_psp_serial_map" ]; then export SYNC_RETROARCH_PSP_SERIAL_MAP="${sync_retroarch_psp_serial_map}"; fi
+
+# Reverse proxy / cross-origin
+romm_cors_allowed_origins=$(bashio::config 'romm_cors_allowed_origins')
+if [ -n "$romm_cors_allowed_origins" ]; then export ROMM_CORS_ALLOWED_ORIGINS="${romm_cors_allowed_origins}"; fi
+
+forwarded_allow_ips=$(bashio::config 'forwarded_allow_ips')
+if [ -n "$forwarded_allow_ips" ]; then export FORWARDED_ALLOW_IPS="${forwarded_allow_ips}"; fi
+
 # SSL Configuration
+# RomM 5.x nginx only listens on HTTP, so when SSL is enabled we inject a TLS
+# listener into the nginx template. The official entrypoint renders the template
+# via envsubst before nginx starts. A fresh container always starts from the
+# pristine image template, so this is applied once per start.
 if bashio::config.true 'ssl'; then
     CERTFILE=$(bashio::config 'certfile')
     KEYFILE=$(bashio::config 'keyfile')
     if [ -f "/ssl/${CERTFILE}" ] && [ -f "/ssl/${KEYFILE}" ]; then
         bashio::log.info "Configuring SSL..."
-        export ROMM_HTTPS_ENABLED="true"
-        export ROMM_HTTPS_CERT_PATH="/ssl/${CERTFILE}"
-        export ROMM_HTTPS_KEY_PATH="/ssl/${KEYFILE}"
+        ROMM_SSL_PORT="8443"
+        export ROMM_SSL_PORT
+        NGINX_TEMPLATE="/etc/nginx/templates/default.conf.template"
+        if [ -f "$NGINX_TEMPLATE" ] && ! grep -q "listen ${ROMM_SSL_PORT} ssl;" "$NGINX_TEMPLATE"; then
+            sed -i "/listen \${ROMM_PORT};/a\\
+    listen ${ROMM_SSL_PORT} ssl;\\
+    ssl_certificate /ssl/${CERTFILE};\\
+    ssl_certificate_key /ssl/${KEYFILE};\\
+    ssl_protocols TLSv1.2 TLSv1.3;" "$NGINX_TEMPLATE"
+        fi
+        bashio::log.info "SSL enabled on port ${ROMM_SSL_PORT} (HTTP stays on port ${ROMM_PORT:-8080})"
     else
         bashio::log.error "SSL certificates available?"
         if [ ! -f "/ssl/${CERTFILE}" ]; then bashio::log.error "Missing: /ssl/${CERTFILE}"; fi
@@ -158,12 +248,6 @@ if [ -z "$(ls -A "${resources_path}")" ] && [ -d "/romm/resources" ] && [ ! -L "
         cp -rp /romm/resources/. "${resources_path}/"
     fi
 fi
-
-# Export environment variables for path overrides
-export ROMM_LIBRARY_PATH="${library_path}"
-export ROMM_ASSETS_PATH="${assets_path}"
-export ROMM_RESOURCES_PATH="${resources_path}"
-export ROMM_CONFIG_PATH="${config_path}"
 
 # Symlink them into our writable base path
 mkdir -p "${ROMM_BASE_PATH}"
@@ -222,15 +306,15 @@ if [ -f "$ROMM_HANDLER" ]; then
         except: pass\\
         return os.stat(path).st_size" "$ROMM_HANDLER"
 
-            sed -i "s/file_size_bytes=os.stat(abs_file_path).st_size/file_size_bytes=self._get_deep_size(abs_file_path)/" "$ROMM_HANDLER"
+            sed -i "s/os\.stat(abs_file_path)\.st_size/self._get_deep_size(abs_file_path)/" "$ROMM_HANDLER"
         else
             bashio::log.info "Deep-scanning patch already applied."
         fi
     else
         bashio::log.info "Deep-scanning disabled."
-        if grep -q "file_size_bytes=self._get_deep_size(abs_file_path)" "$ROMM_HANDLER"; then
+        if grep -q "self._get_deep_size(abs_file_path)" "$ROMM_HANDLER"; then
              bashio::log.info "Reverting deep-scanning usage..."
-             sed -i "s/file_size_bytes=self._get_deep_size(abs_file_path)/file_size_bytes=os.stat(abs_file_path).st_size/" "$ROMM_HANDLER"
+             sed -i "s/self\._get_deep_size(abs_file_path)/os.stat(abs_file_path).st_size/" "$ROMM_HANDLER"
         fi
     fi
 fi
@@ -238,7 +322,7 @@ fi
 bashio::log.info "Configuration complete. Starting RomM services..."
 
 # Execute the official entrypoint with the preserved init script.
-# RomM 5.0.0 init handles valkey, gunicorn, nginx, RQ scheduler/worker,
+# RomM 5.x init handles valkey, gunicorn, nginx, RQ scheduler/worker,
 # and the filesystem watcher internally.
 chmod +x /docker-entrypoint.sh /usr/bin/romm-init
 exec /docker-entrypoint.sh /usr/bin/romm-init

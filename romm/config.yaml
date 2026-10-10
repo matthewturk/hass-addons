@@ -1,6 +1,6 @@
 # https://developers.home-assistant.io/docs/add-ons/configuration#add-on-config
 name: RomM
-version: "1.8.2"
+version: "1.10.0"
 slug: romm
 description: ROM Manager - A beautiful, powerful, self-hosted ROM management solution
 url: "https://github.com/matthewturk/hass-romm"
@@ -17,8 +17,10 @@ ingress: false
 panel: false
 ports:
   8080/tcp: 8080
+  8443/tcp: 8443
 ports_description:
-  8080/tcp: Web interface (optional if using Ingress)
+  8080/tcp: Web interface (HTTP)
+  8443/tcp: Web interface (HTTPS, when SSL is enabled)
 map:
   - share:rw
   - media:rw
@@ -38,7 +40,45 @@ options:
   retroachievements_api_key: ""
   steamgriddb_api_key: ""
   hasheous_api_enabled: true
+  hasheous_api_url: ""
   launchbox_api_enabled: false
+  igdb_client_id: ""
+  igdb_client_secret: ""
+  mobygames_api_key: ""
+  hltb_api_enabled: true
+  steam_api_enabled: true
+  demozoo_api_enabled: false
+  pouet_api_enabled: false
+  csdb_api_enabled: false
+  playmatch_api_enabled: false
+  playmatch_api_url: ""
+  tgdb_api_enabled: false
+  flashpoint_api_enabled: false
+  upc_lookup_api_key: ""
+  smtp_host: ""
+  smtp_port: 587
+  smtp_username: ""
+  smtp_password: ""
+  smtp_from: ""
+  smtp_security: "starttls"
+  scan_workers: 4
+  web_server_concurrency: 4
+  db_pool_recycle_seconds: 300
+  seven_zip_timeout: 180
+  max_saves_per_slot: 50
+  rom_converto_enabled: false
+  rom_converto_timeout: 600
+  rom_converto_max_concurrency: 2
+  romm_cors_allowed_origins: ""
+  forwarded_allow_ips: ""
+  audit_log_retention_days: 90
+  disable_jsdos: false
+  disable_pico8: false
+  disable_easyrpg: false
+  device_install_enabled: true
+  device_install_request_ttl_days: 2
+  device_install_excluded_platform_slugs: "win,win3x,win9x,windows-apps"
+  sync_retroarch_psp_serial_map: ""
   enable_deep_scanning: false
   config_path: "/config/romm/config.yml"
   ssl: false
@@ -59,7 +99,45 @@ schema:
   retroachievements_api_key: "password?"
   steamgriddb_api_key: "password?"
   hasheous_api_enabled: "bool"
+  hasheous_api_url: "str"
   launchbox_api_enabled: "bool"
+  igdb_client_id: "str?"
+  igdb_client_secret: "password?"
+  mobygames_api_key: "password?"
+  hltb_api_enabled: "bool"
+  steam_api_enabled: "bool"
+  demozoo_api_enabled: "bool"
+  pouet_api_enabled: "bool"
+  csdb_api_enabled: "bool"
+  playmatch_api_enabled: "bool"
+  playmatch_api_url: "str"
+  tgdb_api_enabled: "bool"
+  flashpoint_api_enabled: "bool"
+  upc_lookup_api_key: "password?"
+  smtp_host: "str"
+  smtp_port: "int"
+  smtp_username: "str"
+  smtp_password: "password?"
+  smtp_from: "str"
+  smtp_security: "str"
+  scan_workers: "int"
+  web_server_concurrency: "int"
+  db_pool_recycle_seconds: "int"
+  seven_zip_timeout: "int"
+  max_saves_per_slot: "int"
+  rom_converto_enabled: "bool"
+  rom_converto_timeout: "int"
+  rom_converto_max_concurrency: "int"
+  romm_cors_allowed_origins: "str"
+  forwarded_allow_ips: "str"
+  audit_log_retention_days: "int"
+  disable_jsdos: "bool"
+  disable_pico8: "bool"
+  disable_easyrpg: "bool"
+  device_install_enabled: "bool"
+  device_install_request_ttl_days: "int"
+  device_install_excluded_platform_slugs: "str"
+  sync_retroarch_psp_serial_map: "str"
   enable_deep_scanning: "bool"
   config_path: "str"
   ssl: "bool"

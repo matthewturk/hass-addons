@@ -1,5 +1,37 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 1.10.0
+
+- Added configuration options for the new RomM 5.2–5.4 features:
+  - Metadata: IGDB, MobyGames, UPC lookup keys; Demozoo, Pouët, CSDb, Playmatch,
+    TheGamesDB, Flashpoint toggles; Steam metadata and HowLongToBeat enabled by
+    default; configurable Hasheous/Playmatch API URLs
+  - SMTP email notifications (host, port, auth, sender, security mode)
+  - Performance tuning (scan workers, web server concurrency, DB pool recycle,
+    7-Zip timeout, max saves per slot)
+  - Library conversion (ROM Converto enable/timeout/concurrency)
+  - CORS allowed origins and trusted forwarded IPs (for reverse-proxy setups)
+  - Audit log retention, browser player disables (js-dos, PICO-8, EasyRPG),
+    device install controls, RetroArch PSP serial map
+- Fixed SSL support: RomM 5.x has no native TLS, so the add-on now injects a TLS
+  listener into the bundled nginx and serves HTTPS on port **8443** (HTTP stays
+  on 8080). Removed the obsolete `ROMM_HTTPS_*` environment overrides.
+- Removed dead environment exports (`ROMM_LIBRARY_PATH`, `ROMM_ASSETS_PATH`,
+  `ROMM_RESOURCES_PATH`, `ROMM_CONFIG_PATH`, `ROMM_HTTPS_*`) that RomM no longer reads
+- Translators' note: `translations/en.yaml` expanded to cover all configuration options
+
+## 1.9.0
+
+- Updated RomM base image to `5.4.0`
+- RomM 5.3.0 removed automatic filesystem-layout detection. The default layout
+  (`roms/{platform}/{game}`) still works without changes, but a platform-first
+  library (`{platform}/roms/{game}`) must now declare it explicitly in
+  `config_path` (`filesystem.structure`), or RomM will refuse to start.
+
+## 1.8.2
+
+- Fixed RomM startup by granting nginx capabilities in the AppArmor profile
+
 ## 1.8.1
 
 - Updated RomM base image to `5.1.0`

@@ -47,6 +47,9 @@ profile romm flags=(attach_disconnected,mediate_deleted) {
   /media/** rw,
   /config/** rw,
 
+  # SSL certificates for the optional HTTPS listener
+  /ssl/** r,
+
   # RomM application
   /app/** ix,
   /romm/** rw,

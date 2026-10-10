@@ -7,7 +7,7 @@ RomM (ROM Manager) is a beautiful, powerful, self-hosted ROM management solution
 ## Features
 
 - **ROM Library Management**: Organize your ROM collection with a beautiful web interface
-- **Metadata Integration**: Automatically fetch metadata from multiple sources (ScreenScraper, RetroAchievements, SteamGridDB, Hasheous)
+- **Metadata Integration**: Automatically fetch metadata from many sources (ScreenScraper, RetroAchievements, SteamGridDB, Hasheous, IGDB, MobyGames, Steam, HowLongToBeat, LaunchBox, and more)
 - **Multi-Platform Support**: Support for numerous gaming platforms and emulators
 - **Cover Art & Screenshots**: Automatically download and display cover art and screenshots
 - **Web Interface**: Modern, responsive web UI accessible from any device
@@ -78,6 +78,8 @@ If you want to access RomM directly via a port:
 2. Under the **8080/tcp** entry, you can change the host port from `8080` to any other available port (e.g., `8888`).
 3. Click **Save** and restart the add-on.
 
+To use HTTPS directly, see the [SSL Configuration](#ssl-configuration) section below — HTTPS is served on port **8443**.
+
 ### SSL Configuration
 
 You can use your system-wide SSL certificates (e.g., from Let's Encrypt) with RomM:
@@ -85,9 +87,11 @@ You can use your system-wide SSL certificates (e.g., from Let's Encrypt) with Ro
 1. Ensure your certificates are in the `/ssl` directory of your Home Assistant installation.
 2. In the add-on configuration, set `ssl` to `true`.
 3. Specify your `certfile` (default: `fullchain.pem`) and `keyfile` (default: `privkey.pem`).
-4. RomM will now be accessible via HTTPS on the configured port.
+4. RomM will now be accessible via HTTPS on port **8443**. Plain HTTP on port **8080** stays available (RomM 5.x has no native TLS, so this add-on adds the TLS listener to the bundled nginx).
 
 **Note**: If you access RomM via **Ingress**, Home Assistant handles SSL automatically, and you do not need to enable this setting.
+
+If you put RomM behind a reverse proxy, see [CORS and Reverse Proxy](#cors-and-reverse-proxy) below.
 
 ### Configuration Options
 
@@ -152,38 +156,115 @@ FLUSH PRIVILEGES;
 
 Configure API keys for metadata providers to enhance your library:
 
-- **screenscraper_user**: ScreenScraper username
+- **screenscraper_user / screenscraper_password**: ScreenScraper credentials
   - Register at https://www.screenscraper.fr/
-- **screenscraper_password**: ScreenScraper password
 - **retroachievements_api_key**: RetroAchievements API key
   - Get your key from https://retroachievements.org/
 - **steamgriddb_api_key**: SteamGridDB API key
   - Get your key from https://www.steamgriddb.com/
-- **hasheous_api_enabled**: Enable Hasheous metadata provider (default: true)
-  - No API key required
-- **launchbox_api_enabled**: Enable LaunchBox metadata provider (default: false)
-  - No API key required for basic integration
+- **igdb_client_id / igdb_client_secret**: IGDB credentials
+  - Register at https://api-docs.igdb.com/#account-creation
+- **mobygames_api_key**: MobyGames API key
+  - Register at https://www.mobygames.com/info/api/
+- **upc_lookup_api_key**: API key for the UPC barcode lookup used when adding physical games
+  - Get a free key at https://upcitemdb.com/api/explorer
 
-Note: IGDB, MobyGames, and other metadata providers can be configured via the RomM web interface or config file.
+Providers that need no API key are enabled with these toggles (all default to `false` unless noted):
+
+- **hltb_api_enabled**: HowLongToBeat game-length data (`true` — requires no key)
+- **steam_api_enabled**: Steam storefront metadata for PC platforms (`true` — requires no key)
+- **hasheous_api_enabled**: Hasheous metadata provider (`true` — requires no key)
+- **launchbox_api_enabled**: LaunchBox metadata provider
+- **demozoo_api_enabled**: Demozoo (demoscene) metadata
+- **pouet_api_enabled**: Pouët (demoscene) metadata
+- **csdb_api_enabled**: CSDb (Commodore Scene Database) metadata
+- **playmatch_api_enabled**: Playmatch metadata
+- **tgdb_api_enabled**: TheGamesDB metadata
+- **flashpoint_api_enabled**: Flashpoint metadata
+
+If you self-host the Hasheous API or a Playmatch instance, point RomM at them with
+**hasheous_api_url** and **playmatch_api_url** (leave empty for the default public instances).
+
+Note: IGDB, MobyGames, and other metadata providers require the API endpoints to be reachable from the add-on.
 
 For more information on metadata providers, see: https://docs.romm.app/latest/Getting-Started/Metadata-Providers/
 
+### Email Notifications (SMTP)
+
+Leaving **smtp_host** empty keeps email-based notifications and password reset links off. To enable mail:
+
+- **smtp_host**: SMTP server hostname or IP
+- **smtp_port**: SMTP port (default `587`)
+- **smtp_username** / **smtp_password**: login, when the server requires one
+- **smtp_from**: sender address, e.g. `romm@example.com`
+- **smtp_security**: `starttls` (default), `tls` (implicit TLS, usually port 465), or `none`
+
+### Performance
+
+Tune these depending on your hardware (defaults shown):
+
+- **scan_workers**: parallel scan workers (`4`)
+- **web_server_concurrency**: gunicorn API workers (`4` — lower this on low-power hardware)
+- **db_pool_recycle_seconds**: recycle pooled DB connections (`300`)
+- **seven_zip_timeout**: seconds before a 7-Zip operation times out (`180`)
+- **max_saves_per_slot**: save versions kept per slot, newest first; `0` disables the cap (`50`)
+
+### Library Conversion
+
+- **rom_converto_enabled**: expose the *Convert ROM* task and format-converted downloads
+- **rom_converto_timeout**: seconds per conversion operation (`600`)
+- **rom_converto_max_concurrency**: conversions that run in parallel per worker (`2`)
+
+### Audit Log
+
+- **audit_log_retention_days**: days audit events are kept (`90`); `0` keeps them forever.
+
+### CORS and Reverse Proxy
+
+- **romm_cors_allowed_origins**: comma-separated origins allowed to call RomM cross-origin. Since RomM 5.4 this **denies all** cross-origin requests when empty, which breaks access from a separate frontend hosted on another origin. If you run RomM behind a reverse proxy on a different host/port, add its origin here (e.g. `https://romm.example.com`).
+- **forwarded_allow_ips**: comma-separated proxies trusted to report the client IP (for rate limiting). Empty trusts loopback and the private ranges only.
+
+### Browser Players and Devices
+
+- **disable_jsdos** / **disable_pico8** / **disable_easyrpg**: hide those browser players from everyone when `true`.
+- **device_install_enabled**: let administrators push ROMs to a device for install (`true`)
+- **device_install_request_ttl_days**: days an unfinished install request waits for its device (`2`)
+- **device_install_excluded_platform_slugs**: comma-separated platforms that can never be pushed (default excludes Windows variants)
+- **sync_retroarch_psp_serial_map**: JSON map of PSP serial to extensionless ROM file name, used when a PSP save's title matches no ROM
+
 ## ROM Library Structure
 
-Place your ROMs in the configured library path following this structure:
+As of RomM 5.3.0 the filesystem layout is no longer auto-detected. The default
+layout is `roms/{platform}/{game}`, so place your ROMs in the configured library
+path like this:
 
 ```
 <your_configured_path>/
-├── Nintendo - Nintendo Entertainment System/
-│   ├── Game1.nes
-│   └── Game2.nes
-├── Nintendo - Super Nintendo Entertainment System/
-│   ├── Game1.sfc
-│   └── Game2.sfc
-└── Sony - PlayStation/
-    ├── Game1.bin
-    └── Game2.iso
+└── roms/
+    ├── Nintendo - Nintendo Entertainment System/
+    │   ├── Game1.nes
+    │   └── Game2.nes
+    ├── Nintendo - Super Nintendo Entertainment System/
+    │   ├── Game1.sfc
+    │   └── Game2.sfc
+    └── Sony - PlayStation/
+        ├── Game1.bin
+        └── Game2.iso
 ```
+
+If your library uses a different layout, notably a platform-first layout such as
+`{platform}/roms/{game}`, you must declare it in `config_path`, or RomM will
+refuse to start. For example:
+
+```yaml
+filesystem:
+  structure:
+    default: "{platform}/roms/{game}"
+    firmware: "{platform}/bios"
+```
+
+See the [RomM folder structure docs](https://docs.romm.app/latest/getting-started/folder-structure/)
+for all supported templates.
 
 **Examples of library_path configurations:**
 
@@ -237,9 +318,9 @@ The add-on supports storing ROMs on external drives or network shares via the `/
 
 ## Technical Notes
 
-### RomM 5.1.0 Architecture
+### RomM 5.4.0 Architecture
 
-This add-on runs RomM 5.1.0, which manages all internal services (valkey, gunicorn, nginx, RQ scheduler/worker, and the filesystem watcher) via its official init script. The add-on only handles Home Assistant-specific integration (database detection, path mapping, SSL configuration).
+This add-on runs RomM 5.4.0, which manages all internal services (valkey, gunicorn, nginx, RQ scheduler/worker, and the filesystem watcher) via its official init script. The add-on only handles Home Assistant-specific integration (database detection, path mapping, SSL configuration).
 
 ### Frontend Development Mode
 
