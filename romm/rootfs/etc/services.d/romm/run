@@ -44,6 +44,7 @@ fi
 # Export database environment variables
 if [ -n "$db_host" ]; then
     export DB_HOST="${db_host}"
+    export DB_PORT="$(bashio::config 'db_port')"
     export DB_NAME="${db_name:-romm}"
     export DB_USER="${db_user}"
     export DB_PASSWD="${db_passwd}"
@@ -63,6 +64,14 @@ else
     bashio::log.warning "No 'auth_secret_key' provided in configuration."
     bashio::log.warning "A random key will be generated, but sessions will reset when RomM restarts."
 fi
+
+export ROMM_BASE_URL="$(bashio::config 'romm_base_url')"
+export KIOSK_MODE="$(bashio::config 'kiosk_mode')"
+export TZ="$(bashio::config 'timezone')"
+export ROMM_SESSION_SECURE_COOKIE="$(bashio::config 'romm_session_secure_cookie')"
+
+oidc_auth_params=$(bashio::config 'oidc_auth_params')
+if [ -n "$oidc_auth_params" ]; then export OIDC_AUTH_PARAMS="${oidc_auth_params}"; fi
 
 # Debug logging configuration
 if bashio::config.true 'debug_enabled'; then
@@ -114,7 +123,10 @@ if [ -n "$upc_lookup_api_key" ]; then export UPC_LOOKUP_API_KEY="${upc_lookup_ap
 
 export HLTB_API_ENABLED="$(bashio::config 'hltb_api_enabled')"
 export STEAM_API_ENABLED="$(bashio::config 'steam_api_enabled')"
-export DEMOZOO_API_ENABLED="$(bashio::config 'demozoo_api_enabled')"
+demozoo_api_key=$(bashio::config 'demozoo_api_key')
+if [ -n "$demozoo_api_key" ]; then export DEMOZOO_API_KEY="${demozoo_api_key}"; fi
+steam_api_key=$(bashio::config 'steam_api_key')
+if [ -n "$steam_api_key" ]; then export STEAM_API_KEY="${steam_api_key}"; fi
 export POUET_API_ENABLED="$(bashio::config 'pouet_api_enabled')"
 export CSDB_API_ENABLED="$(bashio::config 'csdb_api_enabled')"
 export PLAYMATCH_API_ENABLED="$(bashio::config 'playmatch_api_enabled')"
@@ -145,9 +157,21 @@ fi
 # Performance tuning
 export SCAN_WORKERS="$(bashio::config 'scan_workers')"
 export WEB_SERVER_CONCURRENCY="$(bashio::config 'web_server_concurrency')"
+export WEB_SERVER_PRELOAD="$(bashio::config 'web_server_preload')"
 export DB_POOL_RECYCLE_SECONDS="$(bashio::config 'db_pool_recycle_seconds')"
 export SEVEN_ZIP_TIMEOUT="$(bashio::config 'seven_zip_timeout')"
 export MAX_SAVES_PER_SLOT="$(bashio::config 'max_saves_per_slot')"
+export TASK_TIMEOUT="$(bashio::config 'task_timeout')"
+export TASK_RESULT_TTL="$(bashio::config 'task_result_ttl')"
+export ROM_PATCHER_TIMEOUT="$(bashio::config 'rom_patcher_timeout')"
+export ROM_PATCHER_MAX_FILE_SIZE_BYTES="$(bashio::config 'rom_patcher_max_file_size_bytes')"
+export ROM_PATCHER_MAX_CONCURRENCY="$(bashio::config 'rom_patcher_max_concurrency')"
+
+# Filesystem rescans
+export ENABLE_RESCAN_ON_FILESYSTEM_CHANGE="$(bashio::config 'enable_rescan_on_filesystem_change')"
+export RESCAN_ON_FILESYSTEM_CHANGE_DELAY="$(bashio::config 'rescan_on_filesystem_change_delay')"
+export ENABLE_SCHEDULED_RESCAN="$(bashio::config 'enable_scheduled_rescan')"
+export SCHEDULED_RESCAN_CRON="$(bashio::config 'scheduled_rescan_cron')"
 
 # Library conversion
 export ROM_CONVERTO_ENABLED="$(bashio::config 'rom_converto_enabled')"
@@ -156,6 +180,12 @@ export ROM_CONVERTO_MAX_CONCURRENCY="$(bashio::config 'rom_converto_max_concurre
 
 # Audit log
 export AUDIT_LOG_RETENTION_DAYS="$(bashio::config 'audit_log_retention_days')"
+
+# Save synchronization snapshots
+export SNAPSHOT_RETENTION="$(bashio::config 'snapshot_retention')"
+export SNAPSHOT_BRANCH_LIFETIME_DAYS="$(bashio::config 'snapshot_branch_lifetime_days')"
+export ENABLE_SCHEDULED_PRUNE_SNAPSHOTS="$(bashio::config 'enable_scheduled_prune_snapshots')"
+export SCHEDULED_PRUNE_SNAPSHOTS_CRON="$(bashio::config 'scheduled_prune_snapshots_cron')"
 
 # Browser player toggles
 export DISABLE_JSDOS="$(bashio::config 'disable_jsdos')"

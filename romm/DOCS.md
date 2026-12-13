@@ -95,6 +95,22 @@ If you put RomM behind a reverse proxy, see [CORS and Reverse Proxy](#cors-and-r
 
 ### Configuration Options
 
+- **db_port**: Database port (default `3306`)
+- **romm_base_url**: Public URL of this RomM instance
+- **kiosk_mode**: Allow read-only browsing without login
+- **timezone**: Time zone for logs and save version names (default `Etc/UTC`)
+- **romm_session_secure_cookie**: Mark session and CSRF cookies Secure; enable with HTTPS
+- **oidc_auth_params**: Optional JSON object of extra OIDC authorization parameters
+- **demozoo_api_key**: Demozoo API key; setting it enables Demozoo
+- **steam_api_key**: Steam Web API key for Steam achievement metadata
+- **web_server_preload**: Import the application once and share memory across API workers
+- **enable_rescan_on_filesystem_change** / **rescan_on_filesystem_change_delay**: Rescan automatically after filesystem changes
+- **enable_scheduled_rescan** / **scheduled_rescan_cron**: Schedule recurring library rescans
+- **snapshot_retention** / **snapshot_branch_lifetime_days**: Retain save sync snapshots and prune old branches
+- **enable_scheduled_prune_snapshots** / **scheduled_prune_snapshots_cron**: Schedule snapshot pruning
+- **task_timeout** / **task_result_ttl**: Control background task limits and result retention
+- **rom_patcher_timeout** / **rom_patcher_max_file_size_bytes** / **rom_patcher_max_concurrency**: Control server-side ROM patching
+
 - **library_path**: Path to your ROM library (default: `/media/romm/library`)
   - This is where you should place your ROM files
   - **Supported paths**: `/share/`, `/media/`, or `/config/` (with any subpath)
@@ -175,7 +191,7 @@ Providers that need no API key are enabled with these toggles (all default to `f
 - **steam_api_enabled**: Steam storefront metadata for PC platforms (`true` — requires no key)
 - **hasheous_api_enabled**: Hasheous metadata provider (`true` — requires no key)
 - **launchbox_api_enabled**: LaunchBox metadata provider
-- **demozoo_api_enabled**: Demozoo (demoscene) metadata
+- **demozoo_api_key**: Demozoo API key (setting it enables Demozoo metadata)
 - **pouet_api_enabled**: Pouët (demoscene) metadata
 - **csdb_api_enabled**: CSDb (Commodore Scene Database) metadata
 - **playmatch_api_enabled**: Playmatch metadata
@@ -204,7 +220,7 @@ Leaving **smtp_host** empty keeps email-based notifications and password reset l
 Tune these depending on your hardware (defaults shown):
 
 - **scan_workers**: parallel scan workers (`4`)
-- **web_server_concurrency**: gunicorn API workers (`4` — lower this on low-power hardware)
+- **web_server_concurrency**: gunicorn API workers (`2` — raise only for several concurrent users)
 - **db_pool_recycle_seconds**: recycle pooled DB connections (`300`)
 - **seven_zip_timeout**: seconds before a 7-Zip operation times out (`180`)
 - **max_saves_per_slot**: save versions kept per slot, newest first; `0` disables the cap (`50`)
@@ -318,9 +334,9 @@ The add-on supports storing ROMs on external drives or network shares via the `/
 
 ## Technical Notes
 
-### RomM 5.4.0 Architecture
+### RomM 5.5.2 Architecture
 
-This add-on runs RomM 5.4.0, which manages all internal services (valkey, gunicorn, nginx, RQ scheduler/worker, and the filesystem watcher) via its official init script. The add-on only handles Home Assistant-specific integration (database detection, path mapping, SSL configuration).
+This add-on runs RomM 5.5.2, which manages all internal services (valkey, gunicorn, nginx, RQ scheduler/worker, and the filesystem watcher) via its official init script. The add-on only handles Home Assistant-specific integration (database detection, path mapping, SSL configuration).
 
 ### Frontend Development Mode
 

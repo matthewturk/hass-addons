@@ -1,6 +1,6 @@
 # https://developers.home-assistant.io/docs/add-ons/configuration#add-on-config
 name: RomM
-version: "1.10.1"
+version: "1.11.0"
 slug: romm
 description: ROM Manager - A beautiful, powerful, self-hosted ROM management solution
 url: "https://github.com/matthewturk/hass-romm"
@@ -28,10 +28,14 @@ map:
   - ssl:ro
 options:
   db_host: ""
+  db_port: 3306
   db_name: "romm"
   db_user: "romm-user"
   db_passwd: ""
   auth_secret_key: ""
+  romm_base_url: "http://0.0.0.0"
+  kiosk_mode: false
+  timezone: "Etc/UTC"
   library_path: "/media/romm/library"
   assets_path: "/media/romm/assets"
   resources_path: "/media/romm/resources"
@@ -47,7 +51,8 @@ options:
   mobygames_api_key: ""
   hltb_api_enabled: true
   steam_api_enabled: true
-  demozoo_api_enabled: false
+  demozoo_api_key: ""
+  steam_api_key: ""
   pouet_api_enabled: false
   csdb_api_enabled: false
   playmatch_api_enabled: false
@@ -62,7 +67,8 @@ options:
   smtp_from: ""
   smtp_security: "starttls"
   scan_workers: 4
-  web_server_concurrency: 4
+  web_server_concurrency: 2
+  web_server_preload: true
   db_pool_recycle_seconds: 300
   seven_zip_timeout: 180
   max_saves_per_slot: 50
@@ -72,6 +78,21 @@ options:
   romm_cors_allowed_origins: ""
   forwarded_allow_ips: ""
   audit_log_retention_days: 90
+  romm_session_secure_cookie: false
+  oidc_auth_params: ""
+  enable_rescan_on_filesystem_change: false
+  rescan_on_filesystem_change_delay: 5
+  enable_scheduled_rescan: false
+  scheduled_rescan_cron: "0 3 * * *"
+  snapshot_retention: 10
+  snapshot_branch_lifetime_days: 30
+  enable_scheduled_prune_snapshots: true
+  scheduled_prune_snapshots_cron: "41 * * * *"
+  task_timeout: 300
+  task_result_ttl: 86400
+  rom_patcher_timeout: 120
+  rom_patcher_max_file_size_bytes: 4294967296
+  rom_patcher_max_concurrency: 2
   disable_jsdos: false
   disable_pico8: false
   disable_easyrpg: false
@@ -87,10 +108,14 @@ options:
   keyfile: "privkey.pem"
 schema:
   db_host: "str?"
+  db_port: "int"
   db_name: "str"
   db_user: "str"
   db_passwd: "password?"
   auth_secret_key: "password?"
+  romm_base_url: "str"
+  kiosk_mode: "bool"
+  timezone: "str"
   library_path: "str"
   assets_path: "str"
   resources_path: "str"
@@ -106,7 +131,8 @@ schema:
   mobygames_api_key: "password?"
   hltb_api_enabled: "bool"
   steam_api_enabled: "bool"
-  demozoo_api_enabled: "bool"
+  demozoo_api_key: "password?"
+  steam_api_key: "password?"
   pouet_api_enabled: "bool"
   csdb_api_enabled: "bool"
   playmatch_api_enabled: "bool"
@@ -122,6 +148,7 @@ schema:
   smtp_security: "str"
   scan_workers: "int"
   web_server_concurrency: "int"
+  web_server_preload: "bool"
   db_pool_recycle_seconds: "int"
   seven_zip_timeout: "int"
   max_saves_per_slot: "int"
@@ -131,6 +158,21 @@ schema:
   romm_cors_allowed_origins: "str"
   forwarded_allow_ips: "str"
   audit_log_retention_days: "int"
+  romm_session_secure_cookie: "bool"
+  oidc_auth_params: "str"
+  enable_rescan_on_filesystem_change: "bool"
+  rescan_on_filesystem_change_delay: "int"
+  enable_scheduled_rescan: "bool"
+  scheduled_rescan_cron: "str"
+  snapshot_retention: "int"
+  snapshot_branch_lifetime_days: "int"
+  enable_scheduled_prune_snapshots: "bool"
+  scheduled_prune_snapshots_cron: "str"
+  task_timeout: "int"
+  task_result_ttl: "int"
+  rom_patcher_timeout: "int"
+  rom_patcher_max_file_size_bytes: "int"
+  rom_patcher_max_concurrency: "int"
   disable_jsdos: "bool"
   disable_pico8: "bool"
   disable_easyrpg: "bool"

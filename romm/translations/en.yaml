@@ -2,6 +2,9 @@ configuration:
   db_host:
     name: Database Host
     description: Hostname or IP address of external MariaDB/MySQL database (leave empty to auto-detect the MariaDB add-on).
+  db_port:
+    name: Database Port
+    description: MariaDB/MySQL or PostgreSQL database port (default 3306).
   db_name:
     name: Database Name
     description: Name of the database to use.
@@ -14,6 +17,15 @@ configuration:
   auth_secret_key:
     name: Authentication Secret Key
     description: Secret key for authentication (leave empty to auto-generate).
+  romm_base_url:
+    name: Public Base URL
+    description: Public URL of this RomM instance (default http://0.0.0.0).
+  kiosk_mode:
+    name: Kiosk Mode
+    description: Let visitors browse without logging in while keeping the library read-only.
+  timezone:
+    name: Time Zone
+    description: Time zone used for log timestamps and save version names.
   library_path:
     name: Library Path
     description: Path where your ROM library is stored. Supports /share/, /media/, or /homeassistant_config/ with any subpath (e.g., /media/usb_drive/roms).
@@ -59,9 +71,12 @@ configuration:
   steam_api_enabled:
     name: Steam Metadata Enabled
     description: Enable Steam storefront metadata for PC platforms. Requires no API key (default true).
-  demozoo_api_enabled:
-    name: Demozoo Metadata Enabled
-    description: Enable the Demozoo metadata provider for demoscene platforms (default false).
+  demozoo_api_key:
+    name: Demozoo API Key
+    description: API key for Demozoo. Setting this key enables Demozoo metadata.
+  steam_api_key:
+    name: Steam Web API Key
+    description: Steam Web API key used to add achievement metadata to Steam matches.
   pouet_api_enabled:
     name: Pouet Metadata Enabled
     description: Enable the Pouet metadata provider for demoscene platforms (default false).
@@ -106,7 +121,10 @@ configuration:
     description: Number of parallel scan workers (default 4).
   web_server_concurrency:
     name: Web Server Workers
-    description: Number of API (gunicorn) workers (default 4). Lower this on low-power hardware.
+    description: Number of API (gunicorn) workers (default 2). Raise this only for several concurrent users.
+  web_server_preload:
+    name: Preload Web Application
+    description: Import the API once and share memory across Gunicorn workers.
   db_pool_recycle_seconds:
     name: DB Pool Recycle Seconds
     description: Recycle pooled database connections after this many seconds (default 300).
@@ -134,6 +152,51 @@ configuration:
   audit_log_retention_days:
     name: Audit Log Retention Days
     description: Days to keep audit events. 0 keeps them forever (default 90).
+  romm_session_secure_cookie:
+    name: Secure Session Cookies
+    description: Mark session and CSRF cookies Secure. Enable when RomM is served over HTTPS.
+  oidc_auth_params:
+    name: OIDC Authorization Parameters
+    description: Optional JSON object of extra OIDC authorization parameters.
+  enable_rescan_on_filesystem_change:
+    name: Rescan on Filesystem Change
+    description: Automatically rescan the library when filesystem changes are detected.
+  rescan_on_filesystem_change_delay:
+    name: Filesystem Rescan Delay
+    description: Delay in minutes before rescanning after a filesystem change.
+  enable_scheduled_rescan:
+    name: Scheduled Rescan Enabled
+    description: Enable scheduled library rescans.
+  scheduled_rescan_cron:
+    name: Scheduled Rescan Cron
+    description: Cron expression for scheduled library rescans.
+  snapshot_retention:
+    name: Snapshot Retention
+    description: Save sync snapshots kept per channel, newest first (default 10).
+  snapshot_branch_lifetime_days:
+    name: Snapshot Branch Lifetime
+    description: Days to keep an unpinned save sync branch (default 30).
+  enable_scheduled_prune_snapshots:
+    name: Scheduled Snapshot Pruning
+    description: Enable scheduled pruning of expired save sync snapshots.
+  scheduled_prune_snapshots_cron:
+    name: Snapshot Pruning Cron
+    description: Cron expression for scheduled snapshot pruning.
+  task_timeout:
+    name: Background Task Timeout
+    description: Timeout for background tasks other than scans.
+  task_result_ttl:
+    name: Task Result TTL
+    description: Seconds to keep task results in Valkey.
+  rom_patcher_timeout:
+    name: ROM Patcher Timeout
+    description: Seconds allowed to apply a ROM patch.
+  rom_patcher_max_file_size_bytes:
+    name: ROM Patcher Max File Size
+    description: Largest ROM or patch file accepted by the ROM patcher, in bytes.
+  rom_patcher_max_concurrency:
+    name: ROM Patcher Concurrency
+    description: ROM patches that may run concurrently per API worker.
   disable_jsdos:
     name: Disable js-dos Player
     description: Disable the js-dos (DOSBox-X) browser player for everyone.

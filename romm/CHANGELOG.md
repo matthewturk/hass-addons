@@ -1,5 +1,18 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 1.11.0
+
+- Updated RomM to `5.5.2`, the latest stable release.
+- Added 5.5 configuration for the database port, public base URL, kiosk mode,
+  timezone, secure session cookies, and OIDC authorization parameters.
+- Updated Demozoo configuration to use `demozoo_api_key` (RomM 5.5 no longer
+  reads `demozoo_api_enabled`) and exposed the Steam Web API key.
+- Added filesystem rescan, save snapshot retention/pruning, task timeout,
+  and ROM patcher limits; changed the default Gunicorn concurrency to 2
+  and exposed worker preload.
+- RomM 5.5 requires users to let the first-start database migrations finish
+  without restarting the add-on.
+
 ## 1.10.1
 
 - Silence a benign `SyntaxWarning` printed at every startup by the pinned `mariadb`

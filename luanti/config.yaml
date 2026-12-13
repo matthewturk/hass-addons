@@ -1,6 +1,6 @@
 # https://developers.home-assistant.io/docs/add-ons/configuration#add-on-config
 name: Luanti Server
-version: "1.2.7"
+version: "1.2.8"
 slug: luanti
 description: Host a Luanti (formerly Minetest) game server
 url: "https://github.com/matthewturk/hass-luanti/tree/main/luanti"
