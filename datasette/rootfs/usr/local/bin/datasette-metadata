@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Generate the combined Datasette metadata file for the add-on.
+
+Datasette 0.65 accepts only a single --metadata file, so everything the
+add-on wants Datasette to load has to be merged into one file. This script
+merges, in increasing precedence:
+
+  1. Auto-generated overview dashboards for each database
+  2. plugin_config (the add-on's plugin configuration field)
+  3. The user's metadata file
+
+Each higher-precedence source overrides individual keys (deep merge), so a
+user can tweak a single generated chart without replacing the rest.
+"""
+
+import argparse
+import os
+import sqlite3
+import sys
+
+try:
+    import yaml
+except ImportError:
+    sys.stderr.write(
+        "datasette-metadata: PyYAML is required (installed as a Datasette dependency)\n"
+    )
+    sys.exit(1)
+
+DB_EXTENSIONS = (".db", ".sqlite", ".sqlite3")
+
+
+def deep_merge(low, high):
+    """Merge high into low and return the result. high wins on conflicts."""
+    result = dict(low)
+    for key, value in high.items():
+        if key in result and isinstance(result[key], dict) and isinstance(value, dict):
+            result[key] = deep_merge(result[key], value)
+        else:
+            result[key] = value
+    return result
+
+
+def quote_identifier(name):
+    return '"' + name.replace('"', '""') + '"'
+
+
+def load_yaml_file(path):
+    try:
+        with open(path, "r", encoding="utf-8") as fp:
+            return yaml.safe_load(fp) or {}
+    except (OSError, yaml.YAMLError) as exc:
+        sys.stderr.write("datasette-metadata: could not read {}: {}\n".format(path, exc))
+        return None
+
+
+def list_tables(db_path):
+    try:
+        conn = sqlite3.connect(
+            "file:{}?mode=ro".format(db_path), uri=True, timeout=2
+        )
+    except sqlite3.Error as exc:
+        sys.stderr.write(
+            "datasette-metadata: could not open {}: {}\n".format(db_path, exc)
+        )
+        return None
+    try:
+        rows = conn.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type IN ('table', 'view') "
+            "AND name NOT LIKE 'sqlite_%' "
+            "ORDER BY name"
+        ).fetchall()
+        return [row[0] for row in rows]
+    except sqlite3.Error as exc:
+        sys.stderr.write(
+            "datasette-metadata: could not read {}: {}\n".format(db_path, exc)
+        )
+        return None
+    finally:
+        conn.close()
+
+
+def build_dashboards(database_dir):
+    """Build the datasette-dashboards config for every database in the dir."""
+    dashboards = {}
+    for filename in sorted(os.listdir(database_dir)):
+        if not filename.lower().endswith(DB_EXTENSIONS):
+            continue
+        db_path = os.path.join(database_dir, filename)
+        if not os.path.isfile(db_path):
+            continue
+        tables = list_tables(db_path)
+        if tables is None:
+            continue
+        dbname = os.path.splitext(filename)[0]
+        charts = {}
+        layout = []
+        for table in tables:
+            charts[table] = {
+                "title": table,
+                "db": dbname,
+                "query": "SELECT * FROM {} LIMIT 100".format(
+                    quote_identifier(table)
+                ),
+                "library": "table",
+                "display": {},
+            }
+            layout.append([table])
+        dashboards["{}-overview".format(dbname)] = {
+            "title": "{} overview".format(dbname),
+            "layout": layout,
+            "filters": {},
+            "charts": charts,
+        }
+    return dashboards
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Generate the combined Datasette metadata file."
+    )
+    parser.add_argument("--database-dir", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--user-metadata", default=None)
+    parser.add_argument("--plugin-config", default=None)
+    parser.add_argument("--no-dashboards", action="store_true")
+    args = parser.parse_args()
+
+    metadata = {}
+
+    if not args.no_dashboards and os.path.isdir(args.database_dir):
+        generated = build_dashboards(args.database_dir)
+        if generated:
+            metadata = deep_merge(
+                metadata, {"plugins": {"datasette-dashboards": generated}}
+            )
+
+    if args.plugin_config and os.path.isfile(args.plugin_config):
+        plugin_config = load_yaml_file(args.plugin_config)
+        if plugin_config is not None:
+            # Tolerate a hand-written "plugins:" wrapper around the mapping.
+            if isinstance(plugin_config, dict) and "plugins" in plugin_config:
+                metadata = deep_merge(metadata, plugin_config)
+            else:
+                metadata = deep_merge(metadata, {"plugins": plugin_config})
+
+    if args.user_metadata and os.path.isfile(args.user_metadata):
+        user_metadata = load_yaml_file(args.user_metadata)
+        if user_metadata is not None:
+            metadata = deep_merge(metadata, user_metadata)
+
+    output_dir = os.path.dirname(args.output) or "."
+    os.makedirs(output_dir, exist_ok=True)
+    tmp_path = args.output + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as fp:
+        yaml.safe_dump(
+            metadata, fp, sort_keys=True, default_flow_style=False
+        )
+    os.replace(tmp_path, args.output)
+
+
+if __name__ == "__main__":
+    main()

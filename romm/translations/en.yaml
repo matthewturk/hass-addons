@@ -1,7 +1,7 @@
 configuration:
   db_host:
     name: Database Host
-    description: Hostname or IP address of external MariaDB/MySQL database (leave empty to use SQLite).
+    description: Hostname or IP address of external MariaDB/MySQL database (leave empty to auto-detect the MariaDB add-on).
   db_name:
     name: Database Name
     description: Name of the database to use.
@@ -20,6 +20,9 @@ configuration:
   assets_path:
     name: Assets Path
     description: Path where assets (saves, states, etc.) are stored. Supports /share/, /media/, or /homeassistant_config/ with any subpath.
+  resources_path:
+    name: Resources Path
+    description: Path where metadata resources (covers, screenshots, backgrounds) are stored. Supports /share/, /media/, or /homeassistant_config/ with any subpath.
   screenscraper_user:
     name: ScreenScraper Username
     description: Username for ScreenScraper metadata provider.
@@ -34,4 +37,139 @@ configuration:
     description: API key for SteamGridDB metadata provider.
   hasheous_api_enabled:
     name: Hasheous API Enabled
-    description: Enable Hasheous metadata provider.
+    description: Enable Hasheous metadata provider (default true).
+  hasheous_api_url:
+    name: Hasheous API URL
+    description: Base URL of the Hasheous API. Leave empty to use the default public instance, or point it at a self-hosted instance.
+  launchbox_api_enabled:
+    name: LaunchBox API Enabled
+    description: Enable LaunchBox metadata provider (default false).
+  igdb_client_id:
+    name: IGDB Client ID
+    description: Client ID for the IGDB metadata provider (register at https://api-docs.igdb.com).
+  igdb_client_secret:
+    name: IGDB Client Secret
+    description: Client secret for the IGDB metadata provider.
+  mobygames_api_key:
+    name: MobyGames API Key
+    description: API key for the MobyGames metadata provider (https://www.mobygames.com/info/api/).
+  hltb_api_enabled:
+    name: HowLongToBeat API Enabled
+    description: Enable the HowLongToBeat provider for game-length sort/filter. Requires no API key (default true).
+  steam_api_enabled:
+    name: Steam Metadata Enabled
+    description: Enable Steam storefront metadata for PC platforms. Requires no API key (default true).
+  demozoo_api_enabled:
+    name: Demozoo Metadata Enabled
+    description: Enable the Demozoo metadata provider for demoscene platforms (default false).
+  pouet_api_enabled:
+    name: Pouet Metadata Enabled
+    description: Enable the Pouet metadata provider for demoscene platforms (default false).
+  csdb_api_enabled:
+    name: CSDb Metadata Enabled
+    description: Enable the CSDb (Commodore Scene Database) metadata provider (default false).
+  playmatch_api_enabled:
+    name: Playmatch Metadata Enabled
+    description: Enable the Playmatch metadata provider (default false).
+  playmatch_api_url:
+    name: Playmatch API URL
+    description: Base URL of the Playmatch API. Leave empty for the default public instance or set a self-hosted instance.
+  tgdb_api_enabled:
+    name: TheGamesDB Metadata Enabled
+    description: Enable TheGamesDB metadata provider (default false).
+  flashpoint_api_enabled:
+    name: Flashpoint Metadata Enabled
+    description: Enable the Flashpoint metadata provider (default false).
+  upc_lookup_api_key:
+    name: UPC Lookup API Key
+    description: API key for the UPC barcode lookup service used when adding physical games (default free tier).
+  smtp_host:
+    name: SMTP Host
+    description: SMTP server host for email notifications and password reset links. Email stays off until this and an SMTP sender are set.
+  smtp_port:
+    name: SMTP Port
+    description: SMTP server port (default 587).
+  smtp_username:
+    name: SMTP Username
+    description: Login for the SMTP server, if it requires one.
+  smtp_password:
+    name: SMTP Password
+    description: Password for the SMTP server.
+  smtp_from:
+    name: SMTP From Address
+    description: Sender address, such as romm@example.com.
+  smtp_security:
+    name: SMTP Security
+    description: SMTP security mode. One of starttls, tls (implicit TLS, usually port 465), or none.
+  scan_workers:
+    name: Scan Workers
+    description: Number of parallel scan workers (default 4).
+  web_server_concurrency:
+    name: Web Server Workers
+    description: Number of API (gunicorn) workers (default 4). Lower this on low-power hardware.
+  db_pool_recycle_seconds:
+    name: DB Pool Recycle Seconds
+    description: Recycle pooled database connections after this many seconds (default 300).
+  seven_zip_timeout:
+    name: 7-Zip Timeout
+    description: Timeout for 7-Zip archive operations in seconds (default 180).
+  max_saves_per_slot:
+    name: Max Saves Per Slot
+    description: Versions kept per save slot, newest first. 0 disables the cap (default 50).
+  rom_converto_enabled:
+    name: Library Conversion Enabled
+    description: Enable the Convert library task and format-converted downloads (default false).
+  rom_converto_timeout:
+    name: Conversion Timeout
+    description: Seconds per conversion operation (default 600).
+  rom_converto_max_concurrency:
+    name: Max Concurrent Conversions
+    description: Concurrent conversions per web or task worker (default 2).
+  romm_cors_allowed_origins:
+    name: Allowed CORS Origins
+    description: Comma-separated origins that may talk to RomM cross-origin. Empty denies all cross-origin requests (RomM 5.4+ default).
+  forwarded_allow_ips:
+    name: Forwarded Allow IPs
+    description: Comma-separated proxies trusted to report the client IP for rate limiting. Empty uses loopback and private ranges.
+  audit_log_retention_days:
+    name: Audit Log Retention Days
+    description: Days to keep audit events. 0 keeps them forever (default 90).
+  disable_jsdos:
+    name: Disable js-dos Player
+    description: Disable the js-dos (DOSBox-X) browser player for everyone.
+  disable_pico8:
+    name: Disable PICO-8 Player
+    description: Disable the PICO-8 browser player for everyone.
+  disable_easyrpg:
+    name: Disable EasyRPG Player
+    description: Disable the EasyRPG browser player for RPG Maker games.
+  device_install_enabled:
+    name: Device Install Enabled
+    description: Let users push a ROM to their devices for install (default true).
+  device_install_request_ttl_days:
+    name: Device Install Request TTL
+    description: Days an unfinished install request waits for its device. 0 waits forever (default 2).
+  device_install_excluded_platform_slugs:
+    name: Device Install Excluded Platforms
+    description: Comma-separated platform slugs that can never be pushed to a device.
+  sync_retroarch_psp_serial_map:
+    name: RetroArch PSP Serial Map
+    description: JSON map of PSP serial to extensionless ROM file name, for PSP saves whose title matches no ROM.
+  enable_deep_scanning:
+    name: Enable Deep Scanning
+    description: Compute uncompressed file sizes for zips/tars/7z when scanning (applies an upstream patch at startup).
+  config_path:
+    name: Config File Path
+    description: Path to the RomM config.yml for advanced settings (direct file editing, e.g. filesystem.structure).
+  ssl:
+    name: Enable SSL
+    description: Serve the web interface over HTTPS on port 8443 using certificates from the /ssl mount.
+  debug_enabled:
+    name: Debug Logging
+    description: Enable debug logging (sets LOGLEVEL to DEBUG).
+  certfile:
+    name: SSL Certificate
+    description: Certificate file name under /ssl (default fullchain.pem).
+  keyfile:
+    name: SSL Private Key
+    description: Private key file name under /ssl (default privkey.pem).

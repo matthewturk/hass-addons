@@ -1,0 +1,291 @@
+#!/usr/bin/with-contenv bashio
+# shellcheck shell=bash
+# ==============================================================================
+# Start the Datasette server
+# Auto-restarts whenever databases are added/removed/changed or when the
+# metadata file changes, so new data is picked up without manual restarts.
+# Databases listed as "writable" are excluded from the watcher so Datasette's
+# own writes do not trigger a restart loop.
+# ==============================================================================
+
+bashio::log.info "Starting Datasette..."
+
+declare port
+declare database_dir
+declare metadata_file
+declare allow_download
+declare immutable
+declare extra_args
+declare default_page_size
+declare plugin_config
+declare dashboards
+declare -a writable
+
+port=$(bashio::config 'port')
+database_dir=$(bashio::config 'database_dir')
+metadata_file=$(bashio::config 'metadata_file')
+allow_download=$(bashio::config 'allow_download')
+immutable=$(bashio::config 'immutable')
+extra_args=$(bashio::config 'extra_args')
+default_page_size=$(bashio::config 'default_page_size')
+plugin_config=$(bashio::config 'plugin_config')
+dashboards=$(bashio::config 'dashboards')
+
+# Validate metadata file if configured
+if [[ -n "${metadata_file}" ]] && [[ ! -f "${metadata_file}" ]]; then
+    bashio::log.warning \
+        "Metadata file '${metadata_file}' does not exist - ignoring."
+    metadata_file=""
+fi
+
+# Load the list of databases Datasette is allowed to write to in place.
+# These are excluded from immutable pinning and from the reload watcher, so
+# Datasette's own writes never trigger a restart loop.
+writable=()
+writable_count="$(bashio::config 'writable | length')"
+for (( i = 0; i < writable_count; i++ )); do
+    writable+=("$(bashio::config "writable[${i}]")")
+done
+
+# Combined metadata file generated before every launch. Datasette 0.65 only
+# accepts a single --metadata file, so generated dashboards, plugin_config,
+# and the user's metadata file are merged into this one.
+generated_metadata_file="/data/metadata.yaml"
+generated_plugin_config_file="/data/plugin-config.yaml"
+
+# ---------------------------------------------------------------------------
+# True if the given database filename is listed as writable.
+# ---------------------------------------------------------------------------
+is_writable() {
+    local name="$1"
+    local w
+    for w in "${writable[@]}"; do
+        [[ "${w}" == "${name}" ]] && return 0
+    done
+    return 1
+}
+
+# ---------------------------------------------------------------------------
+# Regenerate the combined metadata file (generated dashboards + plugin_config
+# + user metadata) before each launch. Cheap to run on every restart.
+# ---------------------------------------------------------------------------
+ensure_metadata() {
+    # plugin_config is a YAML mapping of plugin-name -> config; the generator
+    # wraps it under the "plugins:" key itself.
+    if [[ -n "${plugin_config}" ]]; then
+        printf '%s\n' "${plugin_config}" > "${generated_plugin_config_file}"
+    else
+        rm -f "${generated_plugin_config_file}"
+    fi
+
+    local user_metadata_args=()
+    if [[ -n "${metadata_file}" ]]; then
+        user_metadata_args+=("--user-metadata" "${metadata_file}")
+    fi
+
+    local dashboards_args=()
+    if ! bashio::var.true "${dashboards}"; then
+        dashboards_args+=(--no-dashboards)
+    fi
+
+    if ! datasette-metadata \
+        --database-dir "${database_dir}" \
+        --output "${generated_metadata_file}" \
+        --plugin-config "${generated_plugin_config_file}" \
+        "${dashboards_args[@]}" \
+        "${user_metadata_args[@]}"; then
+        bashio::log.error "Failed to generate combined metadata file"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Build the datasette command for the current state of the directory.
+# ---------------------------------------------------------------------------
+declare -a cmd_args
+
+build_cmd() {
+    ensure_metadata
+
+    cmd_args=("serve")
+    cmd_args+=("--host" "0.0.0.0")
+    cmd_args+=("--port" "${port}")
+    cmd_args+=("--metadata" "${generated_metadata_file}")
+    cmd_args+=("--setting" "default_page_size" "${default_page_size}")
+    cmd_args+=("--setting" "allow_download" "${allow_download}")
+
+    # Immutable mode: pin each database with -i for better performance,
+    # except databases explicitly listed as writable.
+    if bashio::var.true "${immutable}"; then
+        while IFS= read -r -d '' db_file; do
+            if is_writable "$(basename "${db_file}")"; then
+                cmd_args+=("${db_file}")
+            else
+                cmd_args+=("-i" "${db_file}")
+            fi
+        done < <(find "${database_dir}" -maxdepth 1 -type f \
+            \( -iname '*.db' -o -iname '*.sqlite' -o -iname '*.sqlite3' \) \
+            -print0)
+    else
+        cmd_args+=("${database_dir}")
+    fi
+
+    if [[ -n "${extra_args}" ]]; then
+        # shellcheck disable=SC2206
+        cmd_args+=(${extra_args})
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Fingerprint the state we care about: immutable database files and the user
+# metadata file. Writable databases are excluded so Datasette's own writes do
+# not trigger a restart. In non-immutable mode the whole directory is
+# writable, so only database presence (names) is tracked.
+# ---------------------------------------------------------------------------
+compute_fingerprint() {
+    if bashio::var.true "${immutable}"; then
+        while IFS= read -r -d '' db_file; do
+            if is_writable "$(basename "${db_file}")"; then
+                continue
+            fi
+            stat -c '%n %Y %s' "${db_file}"
+        done < <(find "${database_dir}" -maxdepth 1 -type f \
+            \( -iname '*.db' -o -iname '*.sqlite' -o -iname '*.sqlite3' \) \
+            -print0) | sort
+    else
+        find "${database_dir}" -maxdepth 1 -type f \
+            \( -iname '*.db' -o -iname '*.sqlite' -o -iname '*.sqlite3' \) \
+            -printf '%f\n' | sort
+    fi
+    if [[ -n "${metadata_file}" ]] && [[ -f "${metadata_file}" ]]; then
+        printf 'metadata %s %s\n' \
+            "$(stat -c '%Y' "${metadata_file}")" \
+            "$(stat -c '%s' "${metadata_file}")"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Stop the currently running datasette process, if any.
+# ---------------------------------------------------------------------------
+declare ds_pid=""
+
+stop_datasette() {
+    if [[ -n "${ds_pid}" ]] && kill -0 "${ds_pid}" 2>/dev/null; then
+        kill "${ds_pid}" 2>/dev/null
+        wait "${ds_pid}" 2>/dev/null || true
+    fi
+    ds_pid=""
+}
+
+# ---------------------------------------------------------------------------
+# Forward termination signals to datasette and exit cleanly.
+# ---------------------------------------------------------------------------
+handle_signal() {
+    bashio::log.info "Received signal; shutting down Datasette..."
+    stop_datasette
+    exit 0
+}
+trap handle_signal SIGTERM SIGINT
+
+# ---------------------------------------------------------------------------
+# Initial summary
+# ---------------------------------------------------------------------------
+declare -a db_files
+mapfile -t db_files < <(find "${database_dir}" -maxdepth 1 -type f \
+    \( -iname '*.db' -o -iname '*.sqlite' -o -iname '*.sqlite3' \) \
+    | sort)
+
+if [[ ${#db_files[@]} -eq 0 ]]; then
+    bashio::log.warning "No SQLite databases found in ${database_dir}"
+    bashio::log.warning "Place .db, .sqlite, or .sqlite3 files in this directory"
+else
+    bashio::log.info "Discovered ${#db_files[@]} database(s):"
+    for db in "${db_files[@]}"; do
+        bashio::log.info "  - $(basename "${db}")"
+    done
+fi
+
+bashio::log.info "Port: ${port}"
+bashio::log.info "Immutable: ${immutable}"
+bashio::log.info "Allow download: ${allow_download}"
+bashio::log.info "Dashboards: ${dashboards}"
+if [[ ${#writable[@]} -gt 0 ]]; then
+    bashio::log.info "Writable: ${writable[*]}"
+fi
+if [[ -n "${metadata_file}" ]]; then
+    bashio::log.info "Metadata file: ${metadata_file}"
+fi
+
+# ---------------------------------------------------------------------------
+# Export secrets referenced in add-on configuration as environment variables
+# so that "$env" references in plugin_config resolve at runtime. Only the
+# secrets explicitly listed by the user are exported.
+# ---------------------------------------------------------------------------
+export_secrets() {
+    local count
+    local i
+    local name
+    local value
+
+    count="$(bashio::config 'secrets | length')"
+    if [[ "${count}" -eq 0 ]]; then
+        return 0
+    fi
+
+    for (( i = 0; i < count; i++ )); do
+        name="$(bashio::config "secrets[${i}].env")"
+        value="$(bashio::config "secrets[${i}].secret")"
+
+        if [[ ! "${name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+            bashio::log.warning "Skipping secret '${name}': invalid environment variable name"
+            continue
+        fi
+
+        if [[ -z "${value}" ]]; then
+            bashio::log.warning "Skipping secret '${name}': empty value"
+            continue
+        fi
+
+        if [[ -n "${!name+x}" ]]; then
+            bashio::log.info "Environment variable ${name} is already set; not overriding with secret"
+            continue
+        fi
+
+        export "${name}=${value}"
+        bashio::log.info "Exported secret as environment variable ${name}"
+    done
+}
+
+# ---------------------------------------------------------------------------
+# Supervision loop: launch datasette, watch for changes, restart as needed.
+# ---------------------------------------------------------------------------
+# Plugins are installed into a persistent directory under /data; make them
+# importable by datasette.
+export PYTHONPATH="/data/python-packages${PYTHONPATH:+:${PYTHONPATH}}"
+export_secrets
+
+while true; do
+    build_cmd
+    fingerprint="$(compute_fingerprint)"
+
+    bashio::log.info "Launching Datasette..."
+    datasette "${cmd_args[@]}" &
+    ds_pid=$!
+
+    while true; do
+        sleep 30
+
+        new_fingerprint="$(compute_fingerprint)"
+        if [[ "${new_fingerprint}" != "${fingerprint}" ]]; then
+            bashio::log.info \
+                "Change detected in database directory or metadata; restarting..."
+            break
+        fi
+
+        if ! kill -0 "${ds_pid}" 2>/dev/null; then
+            bashio::log.warning "Datasette exited unexpectedly; restarting..."
+            break
+        fi
+    done
+
+    stop_datasette
+done

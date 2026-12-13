@@ -1,0 +1,55 @@
+# https://developers.home-assistant.io/docs/add-ons/configuration#add-on-config
+name: Datasette
+version: "1.0.8"
+slug: datasette
+description: >-
+  An explore-and-publish tool for SQLite data, with support for plugins
+  and multiple databases served from a shared directory.
+url: "https://github.com/matthewturk/hass-addons/tree/main/datasette"
+arch:
+  - aarch64
+  - amd64
+  - armhf
+  - armv7
+  - i386
+init: false
+apparmor: true
+map:
+  - share:ro
+  - media:ro
+ports:
+  8001/tcp: 8001
+ports_description:
+  8001/tcp: >-
+    Datasette web interface and API. Enable port forwarding here to expose
+    the server to devices beyond the Home Assistant internal network.
+options:
+  port: 8001
+  database_dir: /share/datasette
+  metadata_file: ""
+  plugins: ""
+  plugin_config: ""
+  default_page_size: 50
+  allow_download: false
+  immutable: true
+  writable: []
+  dashboards: true
+  extra_args: ""
+  secrets: []
+schema:
+  port: port
+  database_dir: str
+  metadata_file: str
+  plugins: str
+  plugin_config: str
+  default_page_size: int(1,1000)
+  allow_download: bool
+  immutable: bool
+  writable:
+    - str
+  dashboards: bool
+  extra_args: str
+  secrets:
+    - env: str
+      secret: str
+#image: "ghcr.io/matthewturk/{arch}-addon-datasette"

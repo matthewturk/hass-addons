@@ -5,6 +5,21 @@ profile romm flags=(attach_disconnected,mediate_deleted) {
 
   # Capabilities
   file,
+  capability chown,
+  capability dac_override,
+  capability dac_read_search,
+  capability fowner,
+  capability fsetid,
+  capability kill,
+  capability setgid,
+  capability setuid,
+  capability setpcap,
+  capability net_bind_service,
+  capability net_raw,
+  capability sys_chroot,
+  capability mknod,
+  capability audit_write,
+  capability setfcap,
   signal (send) set=(kill,term,int,hup,cont),
 
   # S6-Overlay
@@ -31,6 +46,9 @@ profile romm flags=(attach_disconnected,mediate_deleted) {
   /share/** rw,
   /media/** rw,
   /config/** rw,
+
+  # SSL certificates for the optional HTTPS listener
+  /ssl/** r,
 
   # RomM application
   /app/** ix,
