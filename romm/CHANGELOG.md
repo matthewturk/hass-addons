@@ -1,5 +1,25 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 1.11.3
+
+- Persist all configured RomM environment variables in s6's shared container
+  environment so supervised services receive database, authentication,
+  metadata-provider, and SMTP credentials.
+
+## 1.11.2
+
+- Replaced the add-on entrypoint wrapper with RomM 5.5's standard s6
+  `cont-init` lifecycle.
+- Home Assistant database and authentication options are loaded into s6's
+  container environment before RomM migrations start.
+
+## 1.11.1
+
+- Fixed startup on RomM 5.5: removed the separately installed s6-overlay and
+  stopped preserving/executing `/init` as a child process.
+- The add-on now applies Home Assistant configuration first, then hands control
+  to RomM's official entrypoint and keeps its bundled s6-overlay at PID 1.
+
 ## 1.11.0
 
 - Updated RomM to `5.5.2`, the latest stable release.

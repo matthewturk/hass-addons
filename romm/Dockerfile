@@ -4,7 +4,6 @@ ARG BUILD_FROM
 FROM ${BUILD_FROM}
 
 # Re-declare build args after FROM
-ARG S6_OVERLAY_VERSION
 ARG BASHIO_VERSION
 
 # Install dependencies for the build/init (not already in base)
@@ -17,35 +16,12 @@ RUN apk add --no-cache \
 # mariadb connector's docstring (an invalid `\*` escape sequence). Cosmetic
 # only, from the pinned upstream package; fix the source instead of muting
 # warnings globally.
-RUN find /src/.venv -type f -path '*/mariadb/connectionpool.py' \
-    -exec sed -i 's/\\\*/\\\\*/g' {} +
-
-# Preserve the original RomM init script (bash) before s6-overlay overwrites it
-RUN mv /init /usr/bin/romm-init && chmod +x /usr/bin/romm-init
-
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-
-# Install s6-overlay for Home Assistant add-on support
-RUN case "$(uname -m)" in \
-    x86_64) S6_ARCH="x86_64" ;; \
-    aarch64) S6_ARCH="aarch64" ;; \
-    *) echo "Unsupported architecture" && exit 1 ;; \
-    esac \
-    && curl -sSL -o /tmp/s6-overlay-noarch.tar.xz \
-    "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz" \
-    && curl -sSL -o /tmp/s6-overlay.tar.xz \
-    "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-${S6_ARCH}.tar.xz" \
-    && tar -C / -Jxpf /tmp/s6-overlay-noarch.tar.xz \
-    && tar -C / -Jxpf /tmp/s6-overlay.tar.xz \
-    && rm /tmp/s6-overlay*.tar.xz
-
-# Create symlinks for s6-overlay commands to maintain compatibility with HA scripts
-RUN if [ -d /command ]; then \
-    ln -s /command/with-contenv /usr/bin/with-contenv; \
-    ln -s /command/s6-env /usr/bin/s6-env; \
-    ln -s /command/s6-echo /usr/bin/s6-echo; \
-    ln -s /command/s6-halt /usr/bin/s6-halt; \
-    fi
+RUN for venv in /app/.venv /src/.venv; do \
+    if [ -d "$venv" ]; then \
+        find "$venv" -type f -path '*/mariadb/connectionpool.py' \
+            -exec sed -i 's/\\\*/\\\\*/g' {} +; \
+    fi; \
+    done
 
 # Install bashio for Home Assistant add-on integration
 RUN curl -sSL -o /tmp/bashio.tar.gz \
@@ -62,7 +38,10 @@ COPY rootfs /
 
 # Make scripts executable
 RUN chmod a+x /etc/services.d/romm/run \
-    && chmod a+x /etc/services.d/romm/finish
+    && chmod a+x /etc/services.d/romm/finish \
+    && chmod a+x /etc/cont-init.d/romm-hass.sh
 
-# Use s6-overlay as the init system
-ENTRYPOINT ["/init"]
+# RomM 5.5 already includes s6-overlay. Run it directly at PID 1; legacy
+# cont-init executes the Home Assistant configuration before RomM services.
+ENTRYPOINT ["/docker-entrypoint.sh"]
+CMD ["/init"]
