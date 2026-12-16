@@ -17,7 +17,7 @@ RUN apk add --no-cache \
 
 # Clone and build Luanti server (5.9.1 base, or you can use the edge luanti)
 # We use minetest 5.9.1 to ensure stability with current clients
-RUN git clone --depth 1 https://github.com/minetest/minetest.git -b 5.9.1 /build && \
+RUN git clonIe --depth 1 https://github.com/minetest/minetest.git -b 5.9.1 /build && \
     cd /build && \
     cmake -B build -G Ninja \
     -DBUILD_CLIENT=0 \

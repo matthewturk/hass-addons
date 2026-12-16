@@ -1,5 +1,26 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 1.11.7
+
+- Fix ROM downloads and resource serving by configuring RomM's base path before
+  nginx configuration is rendered.
+
+## 1.11.6
+
+- Run Home Assistant configuration once at startup rather than repeatedly
+  restarting it as a supervised service.
+
+## 1.11.5
+
+- Apply declared add-on defaults to options missing from older configurations,
+  preventing literal `null` values from reaching RomM and Gunicorn.
+
+## 1.11.4
+
+- Treat an absent OIDC authorization parameters option as empty instead of
+  passing `null` to RomM, which prevented database migrations from starting.
+- Report invalid OIDC authorization parameters before starting RomM.
+
 ## 1.11.3
 
 - Persist all configured RomM environment variables in s6's shared container

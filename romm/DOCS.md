@@ -61,6 +61,9 @@ If you want to deploy this add-on locally without using a remote GitHub reposito
 
 ## Configuration
 
+Options absent from an existing installation use the defaults in the current
+add-on version. Explicitly configured values are preserved.
+
 ### Basic Configuration
 
 The add-on requires minimal configuration to get started. At minimum, you should:
@@ -100,7 +103,7 @@ If you put RomM behind a reverse proxy, see [CORS and Reverse Proxy](#cors-and-r
 - **kiosk_mode**: Allow read-only browsing without login
 - **timezone**: Time zone for logs and save version names (default `Etc/UTC`)
 - **romm_session_secure_cookie**: Mark session and CSRF cookies Secure; enable with HTTPS
-- **oidc_auth_params**: Optional JSON object of extra OIDC authorization parameters
+- **oidc_auth_params**: Optional JSON object of extra OIDC authorization parameters; leave empty if unused, or use `{}`.
 - **demozoo_api_key**: Demozoo API key; setting it enables Demozoo
 - **steam_api_key**: Steam Web API key for Steam achievement metadata
 - **web_server_preload**: Import the application once and share memory across API workers
@@ -356,6 +359,12 @@ The official RomM Docker image runs the frontend with `npm run dev` (development
 - Make sure the paths are correctly configured in the add-on settings
 - Verify that the add-on has read/write access to the library path
 - Try refreshing/rescanning your library from the web interface
+
+### ROM downloads or artwork return 404
+
+Add-on versions 1.11.2 through 1.11.6 can serve ROMs and artwork from the wrong
+path. Update or rebuild the add-on to version 1.11.7 or later and restart it.
+This fix does not require deleting or rescanning your library.
 
 ### Database connection errors
 
